@@ -1,0 +1,303 @@
+<UserControl x:Class="ClaudeStats.Views.ModelPricingView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:ClaudeStats.Converters"
+             xmlns:vm="clr-namespace:ClaudeStats.ViewModels"
+             FontFamily="Segoe UI">
+
+    <UserControl.Resources>
+        <conv:StringNotEmptyToVisibilityConverter x:Key="StrVisConv"/>
+
+        <Style x:Key="DarkTextBox" TargetType="TextBox">
+            <Setter Property="Background"      Value="#CC1E293B"/>
+            <Setter Property="Foreground"      Value="{StaticResource BrushText}"/>
+            <Setter Property="BorderBrush"     Value="{StaticResource BrushBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontFamily"      Value="Segoe UI"/>
+            <Setter Property="FontSize"        Value="12"/>
+            <Setter Property="Height"          Value="26"/>
+            <Setter Property="Padding"         Value="6,0"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="BorderBrush" Value="{StaticResource BrushAccent}"/>
+                </Trigger>
+                <Trigger Property="IsFocused" Value="True">
+                    <Setter Property="BorderBrush" Value="{StaticResource BrushAccent}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="FieldLabel" TargetType="TextBlock" BasedOn="{StaticResource TextMuted}">
+            <Setter Property="Margin" Value="0,0,0,3"/>
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  Style="{StaticResource ThinScrollViewer}">
+        <StackPanel Margin="20,16,20,16" MaxWidth="760">
+
+            <!-- ── Page header ────────────────────────────────────────── -->
+            <StackPanel Margin="0,0,0,16">
+                <TextBlock Foreground="{StaticResource BrushText}"
+                           FontSize="15" FontWeight="SemiBold">
+                    <Run Text="⊙  "/><Run Text="成本定价"/>
+                </TextBlock>
+                <TextBlock Text="管理各模型 Token 计费规则"
+                           Style="{StaticResource TextMuted}"
+                           Margin="0,3,0,0"/>
+            </StackPanel>
+
+            <!-- ══ SECTION 1: 计费默认配置 ══════════════════════════════ -->
+            <Border Style="{StaticResource StatCard}" Margin="0,0,0,12">
+                <StackPanel>
+
+                    <!-- Title row -->
+                    <Grid Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="计费默认配置"
+                                       Foreground="{StaticResource BrushText}"
+                                       FontSize="13" FontWeight="SemiBold"/>
+                            <TextBlock Text="设置各应用的默认倍率与计费模式来源。"
+                                       Style="{StaticResource TextMuted}"
+                                       Margin="0,3,0,0"/>
+                        </StackPanel>
+                        <Button Content="保存"
+                                Command="{Binding SaveBillingDefaultsCommand}"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Top"
+                                Style="{StaticResource LoadMoreButton}"
+                                Padding="16,5"/>
+                    </Grid>
+
+                    <!-- Column headers -->
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="80"/>
+                            <ColumnDefinition Width="160"/>
+                            <ColumnDefinition Width="180"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="应用"    Style="{StaticResource TextMuted}" FontSize="11"/>
+                        <TextBlock Grid.Column="1" Text="默认倍率" Style="{StaticResource TextMuted}" FontSize="11"/>
+                        <TextBlock Grid.Column="2" Text="计费模式" Style="{StaticResource TextMuted}" FontSize="11"/>
+                    </Grid>
+
+                    <!-- Data rows -->
+                    <ItemsControl ItemsSource="{Binding BillingDefaults}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:AppBillingDefaultRow}">
+                                <Grid Margin="0,4,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="80"/>
+                                        <ColumnDefinition Width="160"/>
+                                        <ColumnDefinition Width="180"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0"
+                                               Text="{Binding App}"
+                                               Foreground="{StaticResource BrushText}"
+                                               FontSize="12" FontWeight="SemiBold"
+                                               VerticalAlignment="Center"/>
+                                    <TextBox Grid.Column="1"
+                                             Text="{Binding DefaultMultiplier, UpdateSourceTrigger=PropertyChanged}"
+                                             Style="{StaticResource DarkTextBox}"
+                                             Margin="0,0,12,0"/>
+                                    <ComboBox Grid.Column="2"
+                                              ItemsSource="{x:Static vm:ModelPricingViewModel.BillingModes}"
+                                              SelectedItem="{Binding BillingMode}"
+                                              Style="{StaticResource DarkComboBox}"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                </StackPanel>
+            </Border>
+
+            <!-- ══ SECTION 2: 各模型 Token 成本 ════════════════════════ -->
+            <Border Style="{StaticResource StatCard}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>  <!-- title + add button -->
+                        <RowDefinition Height="Auto"/>  <!-- DataGrid -->
+                        <RowDefinition Height="Auto"/>  <!-- inline edit form -->
+                    </Grid.RowDefinitions>
+
+                    <!-- Title + "+ 添加" -->
+                    <Grid Grid.Row="0" Margin="0,0,0,10">
+                        <TextBlock Text="配置各模型的 Token 成本 (每百万)"
+                                   Foreground="{StaticResource BrushText}"
+                                   FontSize="13" FontWeight="SemiBold"
+                                   VerticalAlignment="Center"/>
+                        <Button Content="+ 添加"
+                                Command="{Binding BeginAddCommand}"
+                                HorizontalAlignment="Right"
+                                Style="{StaticResource LoadMoreButton}"
+                                Padding="12,4"/>
+                    </Grid>
+
+                    <!-- DataGrid -->
+                    <DataGrid Grid.Row="1"
+                              ItemsSource="{Binding ModelPricings}"
+                              Style="{StaticResource DarkDataGrid}"
+                              ColumnHeaderStyle="{StaticResource DarkColumnHeader}"
+                              CellStyle="{StaticResource DarkDataGridCell}"
+                              RowStyle="{StaticResource DarkDataGridRow}"
+                              IsReadOnly="True">
+
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="模型"
+                                                Binding="{Binding ModelId}"
+                                                Width="*" MinWidth="140"/>
+                            <DataGridTextColumn Header="显示名称"
+                                                Binding="{Binding DisplayName}"
+                                                Width="130"/>
+                            <DataGridTextColumn Header="输入成本"
+                                                Binding="{Binding InputPer1M, StringFormat='${0}'}"
+                                                Width="80"/>
+                            <DataGridTextColumn Header="输出成本"
+                                                Binding="{Binding OutputPer1M, StringFormat='${0}'}"
+                                                Width="80"/>
+                            <DataGridTextColumn Header="缓存命中"
+                                                Binding="{Binding CacheHitPer1M, StringFormat='${0}'}"
+                                                Width="80"/>
+                            <DataGridTextColumn Header="缓存创建"
+                                                Binding="{Binding CacheCreationPer1M, StringFormat='${0}'}"
+                                                Width="80"/>
+                            <DataGridTemplateColumn Header="操作" Width="70">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Content="✎"
+                                                    Command="{Binding DataContext.BeginEditCommand,
+                                                              RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                    CommandParameter="{Binding}"
+                                                    Style="{StaticResource IconButton}"
+                                                    Width="26" Height="22" ToolTip="编辑"/>
+                                            <Button Content="✕"
+                                                    Command="{Binding DataContext.DeleteModelCommand,
+                                                              RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                    CommandParameter="{Binding}"
+                                                    Style="{StaticResource IconButton}"
+                                                    Width="22" Height="22" ToolTip="删除"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <!-- Inline edit form -->
+                    <Border Grid.Row="2"
+                            BorderBrush="{StaticResource BrushBorder}"
+                            BorderThickness="0,1,0,0"
+                            Padding="0,12,0,0"
+                            Margin="0,10,0,0">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsEditPanelOpen}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+
+                        <StackPanel>
+                            <TextBlock Text="{Binding EditPanelTitle}"
+                                       Foreground="{StaticResource BrushText}"
+                                       FontSize="12" FontWeight="SemiBold"
+                                       Margin="0,0,0,10"/>
+
+                            <!-- Row 1: Model ID | Display Name -->
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="模型 ID" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox Text="{Binding EditModelId, UpdateSourceTrigger=PropertyChanged}"
+                                             Style="{StaticResource DarkTextBox}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="显示名称" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox Text="{Binding EditDisplayName, UpdateSourceTrigger=PropertyChanged}"
+                                             Style="{StaticResource DarkTextBox}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="4">
+                                    <TextBlock Text="输入成本 ($/百万)" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox Text="{Binding EditInputCost, UpdateSourceTrigger=PropertyChanged}"
+                                             Style="{StaticResource DarkTextBox}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="6">
+                                    <TextBlock Text="输出成本 ($/百万)" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox Text="{Binding EditOutputCost, UpdateSourceTrigger=PropertyChanged}"
+                                             Style="{StaticResource DarkTextBox}"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Row 2: Cache costs + action buttons -->
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="缓存命中 ($/百万)" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox Text="{Binding EditCacheHitCost, UpdateSourceTrigger=PropertyChanged}"
+                                             Style="{StaticResource DarkTextBox}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="缓存创建 ($/百万)" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox Text="{Binding EditCacheCreationCost, UpdateSourceTrigger=PropertyChanged}"
+                                             Style="{StaticResource DarkTextBox}"/>
+                                </StackPanel>
+                                <!-- Spacer col 4 left empty -->
+                                <!-- Buttons aligned bottom-right -->
+                                <StackPanel Grid.Column="6"
+                                            Orientation="Horizontal"
+                                            VerticalAlignment="Bottom">
+                                    <Button Content="取消"
+                                            Command="{Binding CancelEditCommand}"
+                                            Style="{StaticResource IconButton}"
+                                            Padding="12,5"
+                                            Margin="0,0,6,0"/>
+                                    <Button Content="保存"
+                                            Command="{Binding CommitEditCommand}"
+                                            Padding="16,5"
+                                            FontSize="12"
+                                            Cursor="Hand"
+                                            Background="{StaticResource BrushAccent}"
+                                            Foreground="White"
+                                            BorderThickness="0"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Error message -->
+                            <TextBlock Text="{Binding EditError}"
+                                       Foreground="{StaticResource BrushDanger}"
+                                       FontSize="11"
+                                       Margin="0,6,0,0"
+                                       Visibility="{Binding EditError, Converter={StaticResource StrVisConv}}"/>
+                        </StackPanel>
+                    </Border>
+
+                </Grid>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
