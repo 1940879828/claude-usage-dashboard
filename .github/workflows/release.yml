@@ -1,0 +1,42 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Publish (self-contained single file)
+        run: |
+          dotnet publish ClaudeStats/ClaudeStats.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -o publish/
+        shell: pwsh
+
+      - name: Zip
+        run: Compress-Archive -Path publish\* -DestinationPath "ClaudeUsageDashboard-${{ github.ref_name }}-win-x64.zip"
+        shell: pwsh
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "Claude Usage Dashboard ${{ github.ref_name }}"
+          files: ClaudeUsageDashboard-${{ github.ref_name }}-win-x64.zip
+          generate_release_notes: true
