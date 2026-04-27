@@ -57,6 +57,10 @@ The SQLite database is read-only — the app never modifies it.
 1. Go to [Releases](../../releases) and download the latest `.zip`
 2. Extract and run `ClaudeStats.exe`
 
+> **Windows SmartScreen warning** — Because the app is not commercially code-signed, Windows may show
+> "Windows protected your PC". Click **More info → Run anyway** to proceed.
+> This is normal for open-source apps without a paid certificate.
+
 ### Option B — Build from source
 
 ```bash
