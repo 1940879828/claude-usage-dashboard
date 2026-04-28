@@ -423,10 +423,16 @@ ORDER BY cost DESC";
         var endTs    = ToUnixSeconds(range.End);
         var spanDays = (range.End - range.Start).TotalDays;
 
-        // Hourly buckets for ≤2 days, daily buckets otherwise
-        var bucketExpr = spanDays <= 2
-            ? "strftime('%Y-%m-%dT%H:00:00', datetime(created_at, 'unixepoch', 'localtime'))"
-            : "strftime('%Y-%m-%dT00:00:00', datetime(created_at, 'unixepoch', 'localtime'))";
+        // ≤1 day  → 15-min buckets  (keeps today's data close to real request time)
+        // ≤7 days → hourly buckets
+        // else    → daily buckets
+        var bucketExpr = spanDays <= 1
+            ? @"strftime('%Y-%m-%dT%H:', datetime(created_at, 'unixepoch', 'localtime')) ||
+               printf('%02d', (cast(strftime('%M', datetime(created_at, 'unixepoch', 'localtime')) AS INTEGER) / 15) * 15) ||
+               ':00'"
+            : spanDays <= 7
+                ? "strftime('%Y-%m-%dT%H:00:00', datetime(created_at, 'unixepoch', 'localtime'))"
+                : "strftime('%Y-%m-%dT00:00:00', datetime(created_at, 'unixepoch', 'localtime'))";
 
         using var conn = CreateConnection();
         using var cmd  = conn.CreateCommand();

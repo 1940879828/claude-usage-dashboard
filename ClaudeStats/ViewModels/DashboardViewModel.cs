@@ -40,9 +40,9 @@ public partial class DashboardViewModel : ObservableObject
         SuccessRate  = $"{s.SuccessRate:F1}%";
         AvgLatency   = s.AvgLatencyMs > 0 ? $"{s.AvgLatencyMs:F0} ms" : "N/A";
 
-        // Chart
+        // Chart — fill in zero buckets so lines span the full range
         var pts = await _svc.GetTimeSeriesAsync(range);
-        ChartModel = BuildChart(pts, range);
+        ChartModel = BuildChart(FillGaps(pts, range), range);
     }
 
     // ── Chart builder ─────────────────────────────────────────
@@ -89,11 +89,22 @@ public partial class DashboardViewModel : ObservableObject
 
         var spanDays = (range.End - range.Start).TotalDays;
 
-        // X axis — DateTime
-        model.Axes.Add(new DateTimeAxis
+        // X axis format matches bucket granularity:
+        //   ≤1 day  → 15-min buckets → "HH:mm"
+        //   ≤7 days → hourly buckets → "MM/dd HH:mm"
+        //   else    → daily buckets  → "MM/dd"
+        var xFmt = spanDays <= 1 ? "HH:mm"
+                 : spanDays <= 7 ? "MM/dd HH:mm"
+                 : "MM/dd";
+
+        // For today view: pin X axis to 00:00 – 24:00 so empty early hours are visible
+        var isToday = spanDays <= 1;
+        var xAxisDay = isToday ? range.Start.Date : range.Start;   // midnight of the day
+
+        var xAxis = new DateTimeAxis
         {
             Position           = AxisPosition.Bottom,
-            StringFormat       = spanDays <= 2 ? "HH:mm" : "MM/dd",
+            StringFormat       = xFmt,
             TextColor          = clrText,
             TicklineColor      = OxyColors.Transparent,
             AxislineColor      = clrBorder,
@@ -101,7 +112,13 @@ public partial class DashboardViewModel : ObservableObject
             MajorGridlineColor = clrGrid,
             MinorGridlineStyle = LineStyle.None,
             IntervalLength     = 60,
-        });
+        };
+        if (isToday)
+        {
+            xAxis.Minimum = DateTimeAxis.ToDouble(xAxisDay);
+            xAxis.Maximum = DateTimeAxis.ToDouble(xAxisDay.AddDays(1));
+        }
+        model.Axes.Add(xAxis);
 
         // Left Y — tokens
         model.Axes.Add(new LinearAxis
@@ -194,4 +211,46 @@ public partial class DashboardViewModel : ObservableObject
         >= 1_000     => $"{n / 1_000.0:F0}K",
         _            => n.ToString()
     };
+
+    // ── Gap filling ───────────────────────────────────────────
+    /// <summary>
+    /// Generates every expected bucket timestamp for the range and fills
+    /// missing ones with zero-value points, so chart lines span the full axis.
+    /// </summary>
+    private static List<TimeSeriesPoint> FillGaps(List<TimeSeriesPoint> points, TimeRange range)
+    {
+        var spanDays = (range.End - range.Start).TotalDays;
+
+        // Bucket size mirrors SqliteDataSource.GetTimeSeriesAsync
+        var bucket = spanDays <= 1 ? TimeSpan.FromMinutes(15)
+                   : spanDays <= 7 ? TimeSpan.FromHours(1)
+                   : TimeSpan.FromDays(1);
+
+        // For today, always start at midnight; otherwise start at range.Start.Date
+        var slotStart = range.Start.Date;
+        var slotEnd   = spanDays <= 1
+            ? slotStart.AddDays(1)                   // 00:00 → 24:00
+            : range.End.Date.Add(bucket);            // include last day's first bucket
+
+        // Index actual points by their truncated bucket time
+        var lookup = points.ToDictionary(
+            p => TruncateToBucket(p.Time, bucket),
+            p => p);
+
+        var result = new List<TimeSeriesPoint>();
+        for (var t = slotStart; t < slotEnd; t += bucket)
+        {
+            result.Add(lookup.TryGetValue(t, out var pt)
+                ? pt
+                : new TimeSeriesPoint { Time = t });  // all tokens/cost default to 0
+        }
+        return result;
+    }
+
+    private static DateTime TruncateToBucket(DateTime dt, TimeSpan bucket)
+    {
+        // Round DOWN to the nearest bucket boundary (works for 15-min, 1-hour, 1-day)
+        var ticks = dt.Ticks / bucket.Ticks * bucket.Ticks;
+        return new DateTime(ticks, DateTimeKind.Unspecified);
+    }
 }

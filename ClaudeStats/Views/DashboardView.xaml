@@ -77,6 +77,9 @@
                 </oxy:PlotView.DefaultTrackerTemplate>
             </oxy:PlotView>
 
+            <!-- Track canvas: vertical line + intersection dots -->
+            <Canvas x:Name="TrackCanvas" IsHitTestVisible="False"/>
+
             <!-- Multi-series tracker overlay (shown on hover) -->
             <Border x:Name="TrackOverlay"
                     Visibility="Collapsed"
