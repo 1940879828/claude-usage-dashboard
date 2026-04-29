@@ -104,7 +104,7 @@ public partial class MainWindow : Window
         }
 
         _lastTimeRangeIdx = idx;
-        _vm.SelectedRange = _vm.TimeRanges[idx];
+        _vm.SelectPreset(idx);   // stores index so each refresh re-evaluates the range
     }
 
     private void ApplyDateRange_Click(object sender, RoutedEventArgs e)
@@ -113,6 +113,7 @@ public partial class MainWindow : Window
         if (StartDatePicker.SelectedDate is not DateTime start ||
             EndDatePicker.SelectedDate   is not DateTime end) return;
         if (start > end) (start, end) = (end, start);
+        _vm.SelectPreset(-1);                          // mark as custom (no factory re-eval)
         _vm.SelectedRange = TimeRange.Custom(start, end);
     }
 

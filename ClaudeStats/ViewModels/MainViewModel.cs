@@ -19,12 +19,25 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _dataStatus  = "";
 
     // ── Time range ───────────────────────────────────────────
+    // Preset index → factory so the range is re-evaluated on every refresh
+    // (avoids stale Start/End values created once at app startup).
+    private static readonly Func<TimeRange>[] _presetFactories =
+    [
+        TimeRange.Today,
+        TimeRange.Last7Days,
+        TimeRange.Last30Days,
+        // index 3 is Custom — stored separately
+    ];
+
+    // The selected preset index (-1 = custom)
+    private int _presetIndex = 0;
+
+    // List used only by MainWindow for the time-range pill buttons
     public List<TimeRange> TimeRanges { get; } =
     [
         TimeRange.Today(),
         TimeRange.Last7Days(),
         TimeRange.Last30Days(),
-        // index 3 is Custom — created on demand in MainWindow
     ];
 
     [ObservableProperty]
@@ -60,6 +73,17 @@ public partial class MainViewModel : ObservableObject
     partial void OnSelectedRangeChanged(TimeRange value) => _ = RefreshAsync();
     partial void OnTabIndexChanged(int value)            => _ = RefreshAsync();
 
+    /// <summary>
+    /// Called by MainWindow when a preset pill is clicked.
+    /// idx = 0/1/2 → preset; idx = -1 → custom (caller sets SelectedRange separately).
+    /// </summary>
+    public void SelectPreset(int idx)
+    {
+        _presetIndex = idx;
+        if (idx >= 0)
+            SelectedRange = _presetFactories[idx]();   // triggers OnSelectedRangeChanged → refresh
+    }
+
     [RelayCommand]
     public async Task RefreshAsync()
     {
@@ -67,13 +91,19 @@ public partial class MainViewModel : ObservableObject
         StatusText = "加载中…";
         try
         {
+            // Re-evaluate preset ranges so Start/End reflect the current time,
+            // not the values that were computed when the app first launched.
+            var range = _presetIndex >= 0
+                ? _presetFactories[_presetIndex]()
+                : SelectedRange;   // Custom ranges are already fully specified
+
             switch (TabIndex)
             {
-                case 0: await Dashboard.LoadAsync(SelectedRange);     break;
-                case 1: await RequestLogs.LoadAsync(SelectedRange);   break;
-                case 2: await ProviderStats.LoadAsync(SelectedRange); break;
-                case 3: await ModelStats.LoadAsync(SelectedRange);    break;
-                case 4: /* pricing config — no time-range data */     break;
+                case 0: await Dashboard.LoadAsync(range);     break;
+                case 1: await RequestLogs.LoadAsync(range);   break;
+                case 2: await ProviderStats.LoadAsync(range); break;
+                case 3: await ModelStats.LoadAsync(range);    break;
+                case 4: /* pricing config — no time-range data */ break;
             }
             StatusText = $"已更新  {DateTime.Now:HH:mm:ss}";
         }

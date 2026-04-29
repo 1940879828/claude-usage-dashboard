@@ -18,7 +18,10 @@ public class SqliteDataSource
 
     private SqliteConnection CreateConnection()
     {
-        var conn = new SqliteConnection($"Data Source={_dbPath};Mode=ReadOnly;Cache=Shared;");
+        // Pooling=False: always open a fresh SQLite connection so we see
+        // writes committed by cc-switch (another process) since the last query.
+        // Cache=Shared caused stale page-cache reads across refreshes.
+        var conn = new SqliteConnection($"Data Source={_dbPath};Mode=ReadOnly;Pooling=False;");
         conn.Open();
         return conn;
     }
